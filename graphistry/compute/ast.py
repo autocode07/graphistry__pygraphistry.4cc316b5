@@ -92,10 +92,16 @@ class ASTObject(ASTSerializable):
 
 
 def assert_record_match(d: Dict) -> None:
-    assert isinstance(d, dict)
-    for k, v in d.items():
-        assert isinstance(k, str)
-        assert isinstance(v, ASTPredicate) or is_json_serializable(v)
+    """TODO: Implement this function"""
+    assert isinstance(d, dict), "Record match must be a dictionary"
+    
+    for key, value in d.items():
+        assert isinstance(key, str), f"Dictionary key must be a string, got {type(key)}"
+        
+        if value is not None:
+            # Value must be either JSON serializable or an ASTPredicate
+            if not isinstance(value, ASTPredicate):
+                assert is_json_serializable(value), f"Dictionary value must be JSON serializable or ASTPredicate, got {type(value)}"
 
 def maybe_filter_dict_from_json(d: Dict, key: str) -> Optional[Dict]:
     if key not in d:
