@@ -570,26 +570,40 @@ class SubgraphIterator:
     def __len__(self) -> int:
         return self.num_steps
 
-    def __getitem__(self, i:int):
-        _, torch, nn, dgl, GraphDataLoader, _, F, _ = lazy_embed_import_dep()
-        eids = torch.from_numpy(np.random.choice(self.eids, self.sample_size))
-
-        src, dst = self.g.find_edges(eids)
-        rel = self.g.edata[dgl.ETYPE][eids].numpy()
-
-        triplets = np.stack((src, rel, dst)).T
-        samples, labels = SubgraphIterator._sample_neg(
-            triplets,
-            self.num_nodes,
-        )
-
-        src, rel, dst = samples.T  # type: ignore
-
-        sub_g = dgl.graph((src, dst), num_nodes=self.num_nodes)
-        sub_g.edata[dgl.ETYPE] = rel
-        sub_g.edata["norm"] = dgl.norm_by_dst(sub_g).unsqueeze(-1)
-
-        return sub_g, samples, labels
+    def __getitem__(self, i: int):
+        """
+        Samples a subgraph and generates positive and negative triplets.
+    
+        Parameters:
+        -----------
+        i : int
+            Iteration index (not used, as sampling is random)
+    
+        Returns:
+        --------
+        Tuple containing:
+        - Sampled DGL graph
+        - Triplets (positive and negative)
+        - Labels for triplets
+        """
+        import numpy as np
+    
+        # Randomly sample edges
+        sample_indices = np.random.choice(self.eids, size=min(self.sample_size, len(self.eids)), replace=False)
+    
+        # Get the sampled subgraph
+        sampled_g = self.g.edge_subgraph(sample_indices, preserve_nodes=True)
+    
+        # Get the triplets from the subgraph
+        edges = sampled_g.edges(form='all')
+        triplets = np.column_stack((edges[0].numpy(), 
+                                     sampled_g.edata[self.g.get_etype_name()].numpy(), 
+                                     edges[1].numpy()))
+    
+        # Generate positive and negative triplets with labels
+        all_triplets, labels = self._sample_neg(triplets, self.num_nodes)
+    
+        return sampled_g, all_triplets, labels
 
     @staticmethod
     def _sample_neg(triplets:np.ndarray, num_nodes:int) -> Tuple[TT, TT]:  # type: ignore
